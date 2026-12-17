@@ -4,11 +4,19 @@
 
 <h1 align="center">VNventory</h1>
 
+<a name="project-top"></a>
+
+<p align="center"><img src=".github/readme-banner.svg" width="100%" alt="Android / Visual novels — Every edition on your shelf"></p>
+
+<p align="center"><a href="#guide-1">功能</a> &nbsp; · &nbsp; <a href="#guide-2">界面与品牌</a> &nbsp; · &nbsp; <a href="#guide-6">备份、隐私与网络</a></p>
+
 <p align="center">把每一盒收藏，都收进书架。</p>
 
 VNventory 是一款面向 Galgame / Visual Novel 实体收藏的 Android 应用。记录的不只是玩过哪些作品，更是：**买了哪个具体版本、拥有几盒，以及每盒最终实际花了多少钱。**
 
 应用无需账号或云服务，收藏和购买记录保存在本机。VNDB 只提供可重新加载的作品与版本元数据；用户的收藏记录才是事实来源。
+
+<a name="guide-1"></a>
 
 ## 功能
 
@@ -27,6 +35,8 @@ VNventory 是一款面向 Galgame / Visual Novel 实体收藏的 Android 应用�
 - **书架风格界面**：首页封面只保留作品名，详情继续显示版本副标题；统一线性导航与功能图标、紧凑视图切换，支持减少动态效果和预测性返回。
 - **统一填写体验**：新增和编辑收藏按版本、价格、品相、购买记录、备注分区；金额与币种适配窄屏和大字体，费用选项自动换行，保存区固定在底部。设置采用分组卡片，外观、价格展示和默认货币独立管理。
 - **外观设置**：跟随系统 / 浅色 / 深色三段选择，独立动态取色开关（Android 12+），切换立即生效并持久保存；默认跟随系统、使用固定品牌配色。
+
+<a name="guide-2"></a>
 
 ## 界面与品牌
 
@@ -86,6 +96,8 @@ Room 当前为 **v5**。VNDB 的 VN 与 Release 缓存通过 `release_vn` 多对
 
 外观、常用店铺/渠道、默认货币和价格展示开关保存在 DataStore。`VNventoryBackup` JSON 格式现为 **v2**，可表达 `priceMinor: null`，同时接受 v1 的整数价格及历史费用分类/名称；价格开关随备份保存，旧备份缺少这些开关时使用 false。外观使用可选 `settings.appearance` 字段，包含稳定的 `themeMode`（SYSTEM/LIGHT/DARK）和 `dynamicColor`；旧 v1/v2 备份没有外观字段时保持设备当前外观，新安装默认跟随系统、关闭动态取色。年度预算使用可选 `settings.budget` 字段（开关、结算币种、逐年金额、统计口径），汇率定格快照随每条记录保存；旧备份缺少这些字段时保持本机预算设置，记录显示为未定格，不会按当前汇率补历史。默认货币和店铺列表可单独选择是否恢复；旧备份没有店铺列表时保留本机列表。候选项改名或删除不会重写历史名称。旧应用不支持 v2 备份，请保留升级前的备份以备回退。
 
+<a name="guide-6"></a>
+
 ## 备份、隐私与网络
 
 备份仍使用 v2 的向后兼容可选字段扩展：包含 `settings.titleDisplayMode` 和收藏的四个双标题快照字段。旧 v1/v2 缺少模式时恢复为 ORIGINAL，缺少快照字段时为 null，原有 `vnTitle` / `releaseTitle` 不变。已有价格、版本名、外观、货币及店铺偏好继续往返。字段来源、fallback 与检查器规则见 [`docs/localization.md`](docs/localization.md)。
@@ -138,3 +150,7 @@ Release 开启 R8 优化/混淆和资源压缩；配置签名后 APK 使用 v2/v
 ## 当前不包含
 
 账号、云同步、VNDB 账号收藏同步、实时汇率行情与跨币种实时换算、社区、AI、统计图表、多平台或 Web 版本。项目使用 Mozilla Public License 2.0，见 [LICENSE](LICENSE)。
+
+---
+
+<p align="center"><a href="https://github.com/100pangci">100pangci</a> &nbsp; · &nbsp; <a href="#project-top">↑ VNventory</a></p>
