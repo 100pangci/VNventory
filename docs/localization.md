@@ -22,7 +22,7 @@
 - 不依据字符集猜语言，不假设原作一定是日文，不让其它语言官方译名覆盖 main；不自行做罗马字转换，也不调用翻译服务。
 - Release 原题使用 `alttitle`，罗马音使用 `title`；空白转为 null，不自行转写或翻译。
 - Domain 明确保存 `originalTitle` / `romanizedTitle`；旧缓存列映射为 `legacyTitle` / `legacyAltTitle`，不推断类型。
-- Room v4 在两个 cache 中增加双标题，在 OwnedCopy 中增加 `vnOriginalTitle` / `vnRomanizedTitle` / `releaseOriginalTitle` / `releaseRomanizedTitle`。3→4 只加 nullable 列，保留旧标题、购买事实和自增序列；1→2→3→4 的正式迁移链继续可用。
+- Room v4 在两个 cache 中增加双标题，在 OwnedCopy 中增加 `vnOriginalTitle` / `vnRomanizedTitle` / `releaseOriginalTitle` / `releaseRomanizedTitle`。3→4 只加 nullable 列，保留旧标题、购买事实和自增序列；4→5 为 `owned_copy` 和 `expense` 各增加四个可空的汇率快照列，保留原有标题。完整迁移链为 1→2→3→4→5。
 - 新增收藏写入两套快照，不依赖当前显示偏好。手动版本保留用户输入；绑定 VNDB Release 时只更新所绑定收藏的版本快照。
 - 全局 DataStore Flow 由应用级 ViewModel 订阅，`LocalTitleDisplayMode` 提供给全部 Compose 页面和弹窗；`ui/text/Titles.kt` 调用领域层统一 fallback，切换只重组 UI、不联网、不 UPDATE 收藏。
 - 两种模式都回退另一种标题 → legacy → VNDB ID（最终安全非空占位）。收藏显示以 snapshot 为准，不依赖 cache；旧收藏只有一个标题时，两种模式显示相同 legacy 值，不猜测补齐。
@@ -42,9 +42,20 @@
 
 ## 备份兼容
 
+JSON 仍为 v2，独立于 Room 版本。`BackupModels.kt` 负责解释旧字段，`BackupRepository.kt` 先提交购买数据，再通过 `SettingsRepository.restorePreferences` 写入偏好。更新翻译时要区分「缺少字段」和「明确关闭」。
+
+| 备份中缺少的设置 | 恢复结果 |
+| --- | --- |
+| `settings.titleDisplayMode` | 使用 `ORIGINAL`，标题仍可回退到旧值 |
+| `settings.showCopyNumbers`、`settings.showHomeYearSpending` | 对应开关关闭 |
+| `settings.appearance`、`settings.budget` | 对应的本机设置保持不变 |
+| `settings.spendingDisplay` | 若有旧字段 `convertHomeTotals`，按该开关恢复。开启时优先取备份里的 `budget.currency`，再取备份的 `defaultCurrency`。`spendingDisplay` 和 `convertHomeTotals` 都缺少时保留本机消费统计偏好 |
+
+新备份同时写入 `spendingDisplay` 和兼容开关 `convertHomeTotals`。两者同时存在时以 `spendingDisplay` 为准，其中 `unifiedCurrency` 控制是否合并，`currency` 选择显示币种。不要把这个设置译成预算的「结算币种」。
+
 - 新备份包含可选的 `settings.shopChannels` 列表，可单独决定是否恢复；选择恢复会替换本机候选列表。
 - 旧备份没有该字段（或为 null）时保持本机列表；显式空数组表示可恢复为空列表。
-- 非法候选项使备份校验失败，不做部分导入。购买事实仍在 Room 事务内恢复；随后默认货币和候选列表在单次 DataStore 写入中恢复。
+- 非法候选项使备份校验失败，不做部分导入。购买事实仍在 Room 事务内恢复；随后选定的默认货币、候选列表和其它偏好在单次 DataStore 写入中恢复。
 - 如果仅偏好设置写入失败，界面明确提示购买事实已经恢复，不诱导用户重复追加。
 
 修改前源码及权限备份：`toolchain/backups/20261004-012506-before-strings-shop-channels.tar.gz`。
