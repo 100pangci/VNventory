@@ -27,8 +27,18 @@ interface VnCacheDao {
     @Query("SELECT * FROM release_cache WHERE vndbId = :releaseId")
     suspend fun getRelease(releaseId: String): ReleaseCacheEntity?
 
+    @Query("SELECT * FROM release_cache WHERE vndbId = :releaseId")
+    fun observeRelease(releaseId: String): Flow<ReleaseCacheEntity?>
+
     @Upsert
     suspend fun upsertReleases(releases: List<ReleaseCacheEntity>)
+
+    /** 详情补全不增删版本选择关联，也不覆盖原有版本资料。 */
+    @Transaction
+    suspend fun cacheReleaseContents(release: ReleaseCacheEntity) {
+        val current = getRelease(release.vndbId)
+        upsertReleases(listOf(current?.copy(includedVnsJson = release.includedVnsJson) ?: release))
+    }
 
     @Upsert
     suspend fun upsertLinks(links: List<ReleaseVnEntity>)
@@ -43,7 +53,10 @@ interface VnCacheDao {
     @Transaction
     suspend fun replaceReleases(vn: VnCacheEntity, releases: List<ReleaseCacheEntity>) {
         upsertVn(vn)
-        upsertReleases(releases)
+        upsertReleases(releases.map { release ->
+            if (release.includedVnsJson != null) release
+            else release.copy(includedVnsJson = getRelease(release.vndbId)?.includedVnsJson)
+        })
         clearLinks(vn.vndbId)
         upsertLinks(releases.map { ReleaseVnEntity(vn.vndbId, it.vndbId) })
     }

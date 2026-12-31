@@ -28,6 +28,7 @@ class VndbApiException(override val userMessage: Message, cause: Throwable? = nu
 interface VndbService {
     suspend fun searchVn(query: String, page: Int = 1, results: Int = VndbApi.PAGE_SIZE): VndbVnResponse
     suspend fun getVn(vnId: String): VndbVnDto?
+    suspend fun getRelease(releaseId: String): VndbReleaseDto?
     suspend fun getReleases(vnId: String, page: Int = 1, results: Int = VndbApi.RELEASE_PAGE_SIZE): VndbReleaseResponse
 }
 
@@ -56,6 +57,17 @@ class VndbApi(private val client: HttpClient) : VndbService {
                 results = 1,
             ),
         ).results.firstOrNull()
+
+    /** 旧收藏首次查看只查询该版本，不重新加载作品的所有版本。 */
+    override suspend fun getRelease(releaseId: String): VndbReleaseDto? =
+        post<VndbReleaseResponse>(
+            path = "release",
+            body = VndbQueryBody(
+                filters = simpleFilter("id", "=", releaseId),
+                fields = RELEASE_FIELDS,
+                results = 1,
+            ),
+        ).results.singleOrNull { it.id == releaseId }
 
     /**
      * 某 VN 的全部 Release（新→旧）。
@@ -108,6 +120,7 @@ class VndbApi(private val client: HttpClient) : VndbService {
 
         const val RELEASE_FIELDS =
             "id,title,alttitle,released,platforms,languages{lang,main}," +
+                "vns{id,title,alttitle,titles{main,title,latin}}," +
                 "producers{id,name,developer,publisher},gtin,minage,official,patch," +
                 "images{id,type,url,thumbnail,dims,sexual,violence}"
     }

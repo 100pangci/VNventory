@@ -38,6 +38,8 @@ import com.vnventory.app.ui.components.OrderSelector
 import com.vnventory.app.ui.components.FormSection
 import com.vnventory.app.ui.components.MoneyInputField
 import com.vnventory.app.ui.components.ConditionPicker
+import com.vnventory.app.ui.components.ReleaseGameCountTag
+import com.vnventory.app.ui.components.ReleaseGameList
 import com.vnventory.app.ui.components.VnCover
 import androidx.compose.ui.res.stringResource
 import com.vnventory.app.R
@@ -72,8 +74,10 @@ internal fun PurchaseFormContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(release?.id ?: vn.id, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ReleaseGameCountTag(release?.includedVnCount)
                 }
             }
+            ReleaseGameList(release)
             if (form.manualVersion) {
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(

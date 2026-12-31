@@ -22,7 +22,8 @@
 - 不依据字符集猜语言，不假设原作一定是日文，不让其它语言官方译名覆盖 main；不自行做罗马字转换，也不调用翻译服务。
 - Release 原题使用 `alttitle`，罗马音使用 `title`；空白转为 null，不自行转写或翻译。
 - Domain 明确保存 `originalTitle` / `romanizedTitle`；旧缓存列映射为 `legacyTitle` / `legacyAltTitle`，不推断类型。
-- Room v4 在两个 cache 中增加双标题，在 OwnedCopy 中增加 `vnOriginalTitle` / `vnRomanizedTitle` / `releaseOriginalTitle` / `releaseRomanizedTitle`。3→4 只加 nullable 列，保留旧标题、购买事实和自增序列；4→5 为 `owned_copy` 和 `expense` 各增加四个可空的汇率快照列，保留原有标题。完整迁移链为 1→2→3→4→5。
+- Room v4 在两个 cache 中增加双标题，在 OwnedCopy 中增加 `vnOriginalTitle` / `vnRomanizedTitle` / `releaseOriginalTitle` / `releaseRomanizedTitle`。3→4 只加 nullable 列，保留旧标题、购买事实和自增序列；4→5 为 `owned_copy` 和 `expense` 各增加四个可空的汇率快照列，保留原有标题。完整迁移链为 1→2→3→4→5→6。
+- 5→6 为 `release_cache` 增加可空的 `includedVnsJson`。合辑名单按 VNDB 返回顺序保留不同 VN 的 ID、原标题和罗马音，与搜索结果共用标题提取规则。名单仅用于展示，切换偏好无需重新联网或改写收藏。
 - 新增收藏写入两套快照，不依赖当前显示偏好。手动版本保留用户输入；绑定 VNDB Release 时只更新所绑定收藏的版本快照。
 - 全局 DataStore Flow 由应用级 ViewModel 订阅，`LocalTitleDisplayMode` 提供给全部 Compose 页面和弹窗；`ui/text/Titles.kt` 调用领域层统一 fallback，切换只重组 UI、不联网、不 UPDATE 收藏。
 - 两种模式都回退另一种标题 → legacy → VNDB ID（最终安全非空占位）。收藏显示以 snapshot 为准，不依赖 cache；旧收藏只有一个标题时，两种模式显示相同 legacy 值，不猜测补齐。

@@ -40,6 +40,23 @@ class VnRepository(
             .map { list -> list.filter { it.official != false }.map { it.toDomain(vnId) } }
             .flowOn(io)
 
+    /** 已有收藏按版本 ID 读缓存，备份恢复后也不依赖浏览作品时建立的 release_vn。 */
+    fun observeOwnedRelease(vnId: String, releaseId: String): Flow<ReleaseInfo?> =
+        vnCacheDao.observeRelease(releaseId)
+            .map { it?.toDomain(vnId) }
+            .flowOn(io)
+
+    /** 只补全当前打开的版本。单款的名单同样缓存，避免下次再查。 */
+    suspend fun fetchReleaseContents(vnId: String, releaseId: String): AppResult<Unit> = appResultOf {
+        withContext(io) {
+            val dto = api.getRelease(releaseId)
+            if (dto == null || dto.id != releaseId || dto.vns.none { it.id == vnId }) {
+                throw VndbApiException(message(MessageKey.RELEASE_VN_MISMATCH))
+            }
+            vnCacheDao.cacheReleaseContents(dto.toDomain(vnId).toEntity(System.currentTimeMillis()))
+        }
+    }
+
     suspend fun getCachedVn(vnId: String): VnInfo? =
         withContext(io) { vnCacheDao.getVn(vnId)?.toDomain() }
 

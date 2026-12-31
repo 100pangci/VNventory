@@ -70,6 +70,7 @@ data class VndbReleaseDto(
     val official: Boolean? = null,
     val patch: Boolean? = null,
     val images: List<VndbImageDto> = emptyList(),
+    val vns: List<VndbVnDto> = emptyList(),
 )
 
 @Serializable

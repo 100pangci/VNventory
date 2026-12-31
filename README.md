@@ -22,7 +22,8 @@ VNventory 是一款面向 Galgame / Visual Novel 实体收藏的 Android 应用�
 
 - **收藏书架**：封面网格与详细列表、搜索、排序；同一版本的多盒始终独立记录。
 - **可选盒号**：设置中可开启“显示盒号”，默认关闭；统一控制首页、书架、收藏详情及购买批次中的“第 X 盒”，不影响独立收藏记录。偏好随备份保存，旧备份缺少该字段时关闭。
-- **VNDB 作品与版本**：按需搜索和分页，查看发行日期、平台、语言、发行商、JAN/EAN 与包装图；无对应版本时可创建手动版本，之后再绑定。
+- **VNDB 作品与版本**：按需搜索和分页，查看发行日期、平台、语言、发行商、JAN/EAN 与包装图。无对应版本时可创建手动版本，之后再绑定。
+- **合辑（BOX）收录名单**：选择或绑定版本时可查看收录数量和游戏名，超过三款可展开。购入确认和收藏详情直接列出全部游戏，标题跟随原标题／罗马音偏好。名单按 VNDB 作品 ID 去重，单款版本不另列名单。购买一盒合辑仍只记一盒，计价和分摊方式不变。
 - **封面本地缓存**：封面图片缓存在应用数据目录（系统「清除缓存」不会丢），加载失败自动重试；保存收藏或绑定版本时会预热对应封面，断网或网络受限时已缓存的封面仍可显示。
 - **标题显示偏好**：一次请求保存原标题与罗马音，设置中可即时切换；新收藏保留双标题快照，离线或清空缓存后仍可切换。版本名显示开关独立，本地搜索同时匹配两套标题。
 - **逐盒购买记录**：价格可留空（未记录）或明确填 0；记录币种、品相、日期、店铺/渠道与备注，批量添加也为每盒建立独立记录。
@@ -102,7 +103,9 @@ python3 scripts/convert-branding.py --write
 
 ## 本地数据与数据库
 
-Room 当前为 **v5**。VNDB 的 VN 与 Release 缓存通过 `release_vn` 多对多关联。保留正式的 v1 → v2 → v3 → v4 → v5 路径，不使用破坏性迁移：v1 → v2 调整缓存关联；v2 → v3 将 `owned_copy.priceMinor` 改为 nullable，原价格（包括 0）、ID、快照、订单关联、自增序列和手动费用分摊均保留；v3 → v4 只为 cache 与收藏快照增加 nullable 双标题列，不猜测旧标题类型、不主动联网补齐；v4 → v5 只为 `owned_copy` 与 `expense` 增加 nullable 汇率定格列（`fxRateScaled` / `fxDate` / `fxToCurrency` / `fxSource`），旧事实与快照原样保留，不猜历史汇率。费用旧分类和名称列不删除。
+Room 当前为 **v6**。VNDB 的 VN 与 Release 缓存通过 `release_vn` 多对多关联。保留 v1 → v2 → v3 → v4 → v5 → v6 的非破坏性迁移路径。v1 → v2 调整缓存关联；v2 → v3 将 `owned_copy.priceMinor` 改为 nullable，原价格（包括 0）、ID、快照、订单关联、自增序列和手动费用分摊均保留；v3 → v4 只为 cache 与收藏快照增加 nullable 双标题列，不猜测旧标题类型、不主动联网补齐；v4 → v5 只为 `owned_copy` 与 `expense` 增加 nullable 汇率定格列（`fxRateScaled` / `fxDate` / `fxToCurrency` / `fxSource`），旧事实与快照原样保留，不猜历史汇率。费用旧分类和名称列不删除。
+
+v5 → v6 仅在 `release_cache` 增加可空的 `includedVnsJson`，升级时不联网。新版本列表随原请求缓存作品名单。旧收藏、清除缓存或从备份恢复后，打开缺少名单的收藏详情时，应用只按当前版本 ID 查询 VNDB。成功后同一版本的所有盒子共享缓存，离线也能查看。失败时可以重试，原收藏照常显示。手动版本绑定前不会查询。
 
 每盒新收藏保存作品与版本的原标题、罗马音以及旧标题、封面链接快照。即使 VNDB 缓存变化或清空，用户的购买记录也不受影响。旧收藏没有双标题时，两种显示模式均安全回退旧值；切换不改写收藏。费用自动分摊实时计算；只有手动分摊明细保存到数据库。
 
@@ -157,7 +160,7 @@ Release 开启 R8 优化/混淆和资源压缩；配置签名后 APK 使用 v2/v
 
 没有本地签名配置时 Debug 构建和测试不受影响；本地仍可执行 `assembleRelease` 生成未签名 APK，但该包不能作为已签名正式版的升级包。已签名 APK 位于 `app/build/outputs/apk/release/app-release.apk`，无签名配置时为同目录的 `app-release-unsigned.apk`。
 
-本地默认版本为 **1.1.0**（versionCode **1001000**，高于已有 `v1.0.4`）。GitHub Actions 仅接受 `vMAJOR.MINOR.PATCH` 标签，并以标签版本统一 `versionName`、`BuildConfig.VERSION_NAME`、VNDB User-Agent、`VNventory-vMAJOR.MINOR.PATCH.apk` 文件名和 Release 名称；发布前核对 APK 构建元数据中的版本及文件名。`versionCode` 使用 `MAJOR × 1,000,000 + MINOR × 1,000 + PATCH`（`MINOR` 和 `PATCH` 均须小于 1000，结果须为有效 Android 整数）。显式传入不匹配的 versionCode 会失败。
+本地默认版本为 **1.1.2**（versionCode **1001002**）。GitHub Actions 仅接受 `vMAJOR.MINOR.PATCH` 标签，并以标签版本统一 `versionName`、`BuildConfig.VERSION_NAME`、VNDB User-Agent、`VNventory-vMAJOR.MINOR.PATCH.apk` 文件名和 Release 名称；发布前核对 APK 构建元数据中的版本及文件名。`versionCode` 使用 `MAJOR × 1,000,000 + MINOR × 1,000 + PATCH`（`MINOR` 和 `PATCH` 均须小于 1000，结果须为有效 Android 整数）。显式传入不匹配的 versionCode 会失败。
 
 正式 tag 发布必须配齐 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`；`ANDROID_KEYSTORE_TYPE` 可选，默认为 `PKCS12`。缺少任意必要 secret、构建失败、APK 缺失或签名校验失败均不发布，不允许用 unsigned APK 兜底。临时签名文件使用私有权限，日志不输出私钥或密码。打标签前应基于实际代码变化编写 `CHANGELOG.md`，版本标题使用 `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD`，分类使用 `###`。Actions 通过 `scripts/release_notes.py` 提取对应版本的已审阅说明用于 GitHub Release，不再根据提交标题生成；版本条目缺失、重复或格式错误时停止发布。发布后仍保留幂等 CHANGELOG 检查，已有版本条目不会被覆盖，bot 的普通分支提交不会触发 tag 发布。
 

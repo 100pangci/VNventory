@@ -56,6 +56,8 @@ import com.vnventory.app.ui.components.EmptyState
 import com.vnventory.app.ui.components.LabeledRow
 import com.vnventory.app.ui.components.LoadingState
 import com.vnventory.app.ui.components.OperationError
+import com.vnventory.app.ui.components.ReleaseGameCountTag
+import com.vnventory.app.ui.components.ReleaseGameList
 import com.vnventory.app.ui.components.SectionCard
 import com.vnventory.app.ui.components.Tag
 import com.vnventory.app.ui.components.VnCover
@@ -89,7 +91,7 @@ fun CopyDetailScreen(
                 },
             )
         },
-    ) { padding -> CopyDetailContent(state, onOrderClick, Modifier.padding(padding)) }
+    ) { padding -> CopyDetailContent(state, onOrderClick, Modifier.padding(padding), viewModel::retryReleaseContents) }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -102,7 +104,12 @@ fun CopyDetailScreen(
 }
 
 @Composable
-fun CopyDetailContent(state: CopyDetailUiState, onOrderClick: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun CopyDetailContent(
+    state: CopyDetailUiState,
+    onOrderClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    onRetryReleaseContents: () -> Unit = {},
+) {
     when {
         state.loading -> LoadingState(modifier, stringResource(R.string.detail_loading))
         state.notFound -> EmptyState(stringResource(R.string.detail_missing_title), modifier, stringResource(R.string.detail_missing_hint))
@@ -113,7 +120,7 @@ fun CopyDetailContent(state: CopyDetailUiState, onOrderClick: (Long) -> Unit, mo
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                item(key = "poster") { DetailPoster(state) }
+                item(key = "poster") { DetailPoster(state, onRetryReleaseContents) }
                 item(key = "cost") {
                     CostHighlight(
                         totals = state.cost?.totalsByCurrency ?: copy.knownPriceTotals(),
@@ -155,7 +162,7 @@ fun CopyDetailContent(state: CopyDetailUiState, onOrderClick: (Long) -> Unit, mo
 }
 
 @Composable
-private fun DetailPoster(state: CopyDetailUiState) {
+private fun DetailPoster(state: CopyDetailUiState, onRetryReleaseContents: () -> Unit) {
     val copy = state.copy ?: return
     val colors = MaterialTheme.colorScheme
     SectionCard {
@@ -180,7 +187,19 @@ private fun DetailPoster(state: CopyDetailUiState) {
             Tag(copy.condition.label.localized(), emphasized = true)
             if (com.vnventory.app.ui.text.LocalShowCopyNumbers.current) state.ordinal?.let { Tag(stringResource(R.string.copy_number, it)) }
             if (copy.isManualRelease) Tag(stringResource(R.string.message_manual_release))
+            ReleaseGameCountTag(state.release?.includedVnCount)
             state.release?.platforms?.forEach { Tag(it) }
+        }
+        ReleaseGameList(state.release)
+        if (!copy.isManualRelease && state.release?.includedVns.isNullOrEmpty()) {
+            if (state.releaseContentsFailed) {
+                TextButton(onClick = onRetryReleaseContents) { Text(stringResource(R.string.release_games_retry)) }
+            } else {
+                Text(
+                    stringResource(R.string.release_games_loading), Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }

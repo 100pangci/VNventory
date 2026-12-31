@@ -7,10 +7,12 @@ import com.vnventory.app.data.local.entity.PurchaseOrderEntity
 import com.vnventory.app.data.local.entity.ReleaseCacheEntity
 import com.vnventory.app.data.local.entity.VnCacheEntity
 import com.vnventory.app.domain.model.Expense
+import com.vnventory.app.domain.model.IncludedVn
 import com.vnventory.app.domain.model.OwnedCopy
 import com.vnventory.app.domain.model.PurchaseOrder
 import com.vnventory.app.domain.model.ReleaseInfo
 import com.vnventory.app.domain.model.VnInfo
+import kotlinx.serialization.json.Json
 
 // ---------------------------------------------------------------------------
 // Entity <-> Domain（本地事实来源）
@@ -55,7 +57,18 @@ fun ReleaseCacheEntity.toDomain(vnId: String): ReleaseInfo = ReleaseInfo(
     official = official,
     packagingImageUrl = packagingImageUrl,
     coverImageUrl = null,
+    includedVns = decodeIncludedVns(includedVnsJson),
 )
+
+private fun decodeIncludedVns(value: String?): List<IncludedVn> {
+    if (value.isNullOrBlank()) return emptyList()
+    return try {
+        Json.decodeFromString<List<IncludedVn>>(value)
+    } catch (_: IllegalArgumentException) {
+        // 仅丢弃不可读的名单，保留其它版本资料，详情页可按需重新获取。
+        emptyList()
+    }
+}
 
 fun ReleaseInfo.toEntity(fetchedAt: Long): ReleaseCacheEntity = ReleaseCacheEntity(
     originalTitle = originalTitle,
@@ -71,6 +84,7 @@ fun ReleaseInfo.toEntity(fetchedAt: Long): ReleaseCacheEntity = ReleaseCacheEnti
     official = official,
     packagingImageUrl = packagingImageUrl,
     fetchedAt = fetchedAt,
+    includedVnsJson = includedVns.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
 )
 
 fun OwnedCopyEntity.toDomain(): OwnedCopy = OwnedCopy(

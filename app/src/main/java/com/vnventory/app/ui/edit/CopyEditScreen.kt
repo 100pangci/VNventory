@@ -60,6 +60,8 @@ import com.vnventory.app.ui.components.FxStatusContent
 import com.vnventory.app.ui.components.fxOutcomeText
 import com.vnventory.app.ui.components.LoadingState
 import com.vnventory.app.ui.components.OrderSelector
+import com.vnventory.app.ui.components.ReleaseGameCountTag
+import com.vnventory.app.ui.components.ReleaseGameList
 import com.vnventory.app.ui.components.VnCover
 import com.vnventory.app.ui.components.OperationError
 import com.vnventory.app.ui.components.FormSaveBar
@@ -210,6 +212,8 @@ fun CopyEditScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    ReleaseGameCountTag(release.includedVnCount)
+                                    ReleaseGameList(release, compact = true)
                                 }
                             }
                         }

@@ -2,6 +2,8 @@ package com.vnventory.app.data.remote.vndb
 
 import com.vnventory.app.BuildConfig
 import com.vnventory.app.data.mapper.toDomain
+import com.vnventory.app.data.mapper.toEntity
+import com.vnventory.app.domain.model.TitleDisplayMode
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -188,6 +190,34 @@ class VndbDtoParseTest {
         assertEquals("ja", release.languages[0].lang)
         assertEquals("4946569500413", release.gtin)
         assertEquals("pkgfront", release.images[0].type)
+    }
+
+    @Test
+    fun `合辑按版本关联的作品 ID 去重并保留当前选择的 VN`() {
+        val box = json.decodeFromString<VndbReleaseDto>(
+            """{"id":"r55389","vns":[
+                {"id":"v5834","title":"Irotoridori no Sekai","alttitle":"いろとりどりのセカイ"},
+                {"id":"v10028","title":"Irotoridori no Hikari","alttitle":"いろとりどりのヒカリ"},
+                {"id":"v17147","titles":[{"main":true,"title":"紅い瞳に映るセカイ","latin":"Akai Hitomi ni Utsuru Sekai"}]}
+            ]}"""
+        )
+        val release = box.toDomain("v10028")
+        assertEquals(3, release.includedVnCount)
+        assertEquals("v10028", release.vnId)
+        assertEquals(listOf("いろとりどりのセカイ", "いろとりどりのヒカリ", "紅い瞳に映るセカイ"),
+            release.includedVns.map { it.displayTitle(TitleDisplayMode.ORIGINAL) })
+        assertEquals("Akai Hitomi ni Utsuru Sekai", release.includedVns.last().displayTitle(TitleDisplayMode.ROMANIZED))
+        val repeated = box.copy(vns = box.vns + box.vns.first() + VndbVnDto(" "))
+        val cached = repeated.toDomain("v5834").toEntity(1)
+        assertEquals(release.includedVns, cached.toDomain("v5834").includedVns)
+        assertNull(cached.copy(includedVnsJson = "bad").toDomain("v5834").includedVnCount)
+    }
+
+    @Test
+    fun `缺少关联作品时不从标题猜测收录数量`() {
+        val box = VndbReleaseDto("r1", title = "Trilogy BOX")
+        assertNull(box.toDomain("v1").includedVnCount)
+        assertEquals(1, box.copy(vns = listOf(VndbVnDto("v1"))).toDomain("v1").includedVnCount)
     }
 
     @Test

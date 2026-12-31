@@ -2,6 +2,7 @@ package com.vnventory.app.data.mapper
 
 import com.vnventory.app.data.remote.vndb.VndbReleaseDto
 import com.vnventory.app.data.remote.vndb.VndbVnDto
+import com.vnventory.app.domain.model.IncludedVn
 import com.vnventory.app.domain.model.ReleaseInfo
 import com.vnventory.app.domain.model.VnInfo
 import com.vnventory.app.domain.model.normalizedTitle
@@ -15,7 +16,7 @@ fun VndbVnDto.toDomain(fromCache: Boolean = false): VnInfo = VnInfo(
     legacyTitle = title,
     legacyAltTitle = alttitle,
     originalTitle = originalTitle(),
-    romanizedTitle = titles.firstOrNull { it.main }?.latin.normalizedTitle() ?: title.normalizedTitle(),
+    romanizedTitle = romanizedTitle(),
     released = released,
     imageUrl = image?.url ?: image?.thumbnail,
     description = description,
@@ -34,6 +35,9 @@ internal fun VndbVnDto.originalTitle(): String? {
         ?: title.normalizedTitle()
 }
 
+private fun VndbVnDto.romanizedTitle(): String? =
+    titles.firstOrNull { it.main }?.latin.normalizedTitle() ?: title.normalizedTitle()
+
 fun VndbReleaseDto.toDomain(vnId: String, fallbackCoverUrl: String? = null): ReleaseInfo = ReleaseInfo(
     id = id,
     vnId = vnId,
@@ -49,6 +53,9 @@ fun VndbReleaseDto.toDomain(vnId: String, fallbackCoverUrl: String? = null): Rel
     official = official,
     packagingImageUrl = packagingImageUrl(),
     coverImageUrl = fallbackCoverUrl,
+    includedVns = vns.filter { it.id.isNotBlank() }.distinctBy { it.id }.map {
+        IncludedVn(it.id, it.originalTitle(), it.romanizedTitle())
+    },
 )
 
 /** 发行商：优先 publisher=true 的生产商；没有则退化为全部 */

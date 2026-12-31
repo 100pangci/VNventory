@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 
 open class FakeVndb : VndbService {
     override suspend fun getVn(vnId: String) = VndbVnDto(vnId, title = vnId)
+    override suspend fun getRelease(releaseId: String): VndbReleaseDto? = null
     override suspend fun searchVn(query: String, page: Int, results: Int) = VndbVnResponse(listOf(VndbVnDto("v$page", title = query)), more = page < 2)
     override suspend fun getReleases(vnId: String, page: Int, results: Int) = VndbReleaseResponse(listOf(VndbReleaseDto("r1", title = "Bundle")))
 }

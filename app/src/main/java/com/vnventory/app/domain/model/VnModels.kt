@@ -1,5 +1,7 @@
 package com.vnventory.app.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * VNDB VN 信息（领域模型；来自网络或本地缓存）。
  *
@@ -26,6 +28,16 @@ data class VnInfo(
     val secondaryTitle: String? get() = secondaryTitle(TitleDisplayMode.ORIGINAL)
 }
 
+/** 版本内的作品只提供名称，不参与收藏、价格和数量计算。 */
+@Serializable
+data class IncludedVn(
+    val id: String,
+    val originalTitle: String?,
+    val romanizedTitle: String?,
+) {
+    fun displayTitle(mode: TitleDisplayMode): String = displayTitle(mode, originalTitle, romanizedTitle, null, id)
+}
+
 /**
  * VNDB Release 信息（领域模型）。
  *
@@ -48,7 +60,10 @@ data class ReleaseInfo(
     val coverImageUrl: String?,
     val originalTitle: String? = null,
     val romanizedTitle: String? = null,
+    /** 空列表代表未知，不能从本机已浏览的 release_vn 关联推断组成。 */
+    val includedVns: List<IncludedVn> = emptyList(),
 ) {
+    val includedVnCount: Int? get() = includedVns.size.takeIf { it > 0 }
     fun displayTitle(mode: TitleDisplayMode): String = displayTitle(mode, originalTitle, romanizedTitle, legacyTitle, id)
     fun displayImage(): String? = packagingImageUrl ?: coverImageUrl
 }

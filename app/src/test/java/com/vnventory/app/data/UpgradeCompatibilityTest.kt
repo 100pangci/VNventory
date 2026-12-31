@@ -117,6 +117,7 @@ class UpgradeCompatibilityTest {
             .addMigrations(
                 VNventoryDatabase.MIGRATION_1_2, VNventoryDatabase.MIGRATION_2_3,
                 VNventoryDatabase.MIGRATION_3_4, VNventoryDatabase.MIGRATION_4_5,
+                VNventoryDatabase.MIGRATION_5_6,
             )
             .allowMainThreadQueries().build()
         try {

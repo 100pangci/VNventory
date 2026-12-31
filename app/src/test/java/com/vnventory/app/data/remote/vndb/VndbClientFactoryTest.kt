@@ -25,7 +25,7 @@ class VndbClientFactoryTest {
             val serverFailure = AtomicReference<Throwable?>()
             val serverThread = Thread {
                 try {
-                    repeat(3) {
+                    repeat(4) {
                         server.accept().use { socket ->
                             socket.soTimeout = 10_000
                             val request = readRequest(socket)
@@ -50,6 +50,7 @@ class VndbClientFactoryTest {
                 api.searchVn("example")
                 api.getVn("v1")
                 api.getReleases("v1")
+                api.getRelease("r55389")
             } finally {
                 client.close()
             }
@@ -57,12 +58,12 @@ class VndbClientFactoryTest {
             serverThread.join(10_000)
             assertFalse("local VNDB test server did not finish", serverThread.isAlive)
             serverFailure.get()?.let { throw AssertionError("local VNDB test server failed", it) }
-            assertEquals(listOf("/kana/vn", "/kana/vn", "/kana/release"), requests.map { it.first })
+            assertEquals(listOf("/kana/vn", "/kana/vn", "/kana/release", "/kana/release"), requests.map { it.first })
             assertEquals(
                 listOf("VNventory/$version (Android; personal collection manager)"),
                 requests.map { it.second }.distinct(),
             )
-            assertEquals(3, requests.size)
+            assertEquals(4, requests.size)
         }
     }
 

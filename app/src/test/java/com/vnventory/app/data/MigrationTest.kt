@@ -25,6 +25,7 @@ class MigrationTest {
     @Test fun `已清空收藏的v2仍保留自增序列`() = verifyMigration(2, empty = true)
     @Test fun `真实v3到v4保留全部事实且不猜标题类型`() = verifyMigration(3)
     @Test fun `真实v4到v5保留汇率定格与全部事实`() = verifyMigration(4)
+    @Test fun `真实v5到v6保留旧版本关联和购买事实且收录名单未知`() = verifyMigration(5)
 
     private fun verifyMigration(version: Int, empty: Boolean = false) = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -67,7 +68,10 @@ class MigrationTest {
             old.version = version
         }
         val db = Room.databaseBuilder(context, VNventoryDatabase::class.java, name)
-            .addMigrations(VNventoryDatabase.MIGRATION_1_2, VNventoryDatabase.MIGRATION_2_3, VNventoryDatabase.MIGRATION_3_4, VNventoryDatabase.MIGRATION_4_5).allowMainThreadQueries().build()
+            .addMigrations(
+                VNventoryDatabase.MIGRATION_1_2, VNventoryDatabase.MIGRATION_2_3, VNventoryDatabase.MIGRATION_3_4,
+                VNventoryDatabase.MIGRATION_4_5, VNventoryDatabase.MIGRATION_5_6,
+            ).allowMainThreadQueries().build()
         try {
             if (empty) {
                 db.openHelper.writableDatabase.execSQL("""INSERT INTO owned_copy(vnId,vnTitle,releaseTitle,priceMinor,currency,condition,createdAt,updatedAt) VALUES ('v1','A','Manual',NULL,'JPY','USED',0,0)""")
@@ -106,6 +110,9 @@ class MigrationTest {
             assertEquals(100L, db.expenseDao().getAllocations(1).single().amountMinor)
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
             assertTrue(db.vnCacheDao().isLinked("v1", "r1"))
+            val legacyRelease = db.vnCacheDao().getRelease("r1")!!
+            assertNull(legacyRelease.includedVnsJson)
+            assertEquals("A+B", legacyRelease.title)
             db.vnCacheDao().upsertVn(VnCacheEntity("v2", "B", null, null, null, null, 0))
             db.vnCacheDao().upsertLinks(listOf(ReleaseVnEntity("v2", "r1")))
             assertEquals("r1", db.vnCacheDao().observeReleases("v1").first().single().vndbId)

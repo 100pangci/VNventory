@@ -32,6 +32,7 @@ import com.vnventory.app.ui.orders.ExpenseEditorContent
 import com.vnventory.app.ui.orders.OrderDetailUiState
 import com.vnventory.app.ui.orders.ExpenseEditorState
 import com.vnventory.app.domain.cost.CostEngine
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +51,11 @@ class TitleDisplayUiTest {
     )
     private val vn = VndbVnDto(copy.vnId, "Sakura no Uta", "サクラノ詩").toDomain().copy(imageUrl = copy.coverUrl)
     private val release = VndbReleaseDto("r1", "First Edition", "初回版").toDomain(copy.vnId)
+    private val games = listOf(
+        IncludedVn("v5834", "いろとりどりのセカイ", "Irotoridori no Sekai"),
+        IncludedVn("v10028", "いろとりどりのヒカリ", "Irotoridori no Hikari"),
+        IncludedVn("v17147", "紅い瞳に映るセカイ", "Akai Hitomi ni Utsuru Sekai"),
+    )
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent {
@@ -106,19 +112,59 @@ class TitleDisplayUiTest {
     @Test fun `release selection follows mode`() {
         show { ReleaseRow(release, copy.coverUrl, onClick = {}) }
         compose.onNodeWithText("初回版").assertIsDisplayed()
+        compose.onNodeWithText("收录", substring = true).assertDoesNotExist()
         switch()
         compose.onNodeWithText("First Edition").assertIsDisplayed()
         compose.onNodeWithText("初回版").assertDoesNotExist()
     }
 
+    @Test fun `only multi-game releases show a count and the row stays selectable`() {
+        val count = mutableStateOf(1)
+        var clicks = 0
+        show { ReleaseRow(release.copy(includedVns = games.take(count.value)), copy.coverUrl, onClick = { clicks++ }) }
+        compose.onNodeWithText("收录", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("いろとりどりのセカイ").assertDoesNotExist()
+        compose.runOnIdle { count.value = 3 }
+        games.forEach { compose.onNodeWithText(it.originalTitle!!).assertIsDisplayed() }
+        compose.onNodeWithText("收录 3 款游戏").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, clicks) }
+    }
+
+    @Test fun `expanding long release contents does not select the row`() {
+        var clicks = 0
+        val box = release.copy(includedVns = games + IncludedVn("v4", "第四作", null))
+        show { ReleaseRow(box, copy.coverUrl, onClick = { clicks++ }) }
+        compose.onNodeWithText("第四作").assertDoesNotExist()
+        compose.onNodeWithText("展开其余 1 款").performClick()
+        compose.onNodeWithText("第四作").assertIsDisplayed()
+        compose.onNodeWithText("收起名单").performClick()
+        compose.onNodeWithText("第四作").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, clicks) }
+    }
+
     @Test fun `purchase form follows mode rather than its fixed legacy form title`() {
-        show { PurchaseFormContent(AddFlowUiState(selectedVn = vn, releases = ReleasesUiState(releases = listOf(release)),
+        val box = release.copy(includedVns = games)
+        show { PurchaseFormContent(AddFlowUiState(selectedVn = vn, releases = ReleasesUiState(releases = listOf(box)),
             form = PurchaseFormState(releaseId = release.id, releaseTitle = "Legacy")), {}) }
         compose.onNodeWithText("サクラノ詩").assertIsDisplayed()
         compose.onNodeWithText("初回版").assertIsDisplayed()
+        compose.onNodeWithText("收录 3 款游戏").assertIsDisplayed()
+        games.forEach { compose.onNodeWithText(it.originalTitle!!).assertIsDisplayed() }
         switch()
+        games.forEach { compose.onNodeWithText(it.romanizedTitle!!).assertIsDisplayed() }
         compose.onNodeWithText("Sakura no Uta").assertIsDisplayed()
         compose.onNodeWithText("First Edition").assertIsDisplayed()
+    }
+
+    @Test fun `owned box shows every title with no extra tap and follows title mode`() {
+        val box = release.copy(includedVns = games + IncludedVn("v4", "第四作", null))
+        show { CopyDetailContent(CopyDetailUiState(loading = false, copy = copy, release = box), {}) }
+        compose.onNodeWithText("收录 4 款游戏").assertIsDisplayed()
+        compose.onNodeWithText("第四作").assertIsDisplayed()
+        games.forEach { compose.onNodeWithText(it.originalTitle!!).assertIsDisplayed() }
+        switch()
+        games.forEach { compose.onNodeWithText(it.romanizedTitle!!).assertIsDisplayed() }
+        compose.onNodeWithText("第四作").assertIsDisplayed()
     }
 
     @Test fun `detail works from snapshots alone and switches immediately`() {

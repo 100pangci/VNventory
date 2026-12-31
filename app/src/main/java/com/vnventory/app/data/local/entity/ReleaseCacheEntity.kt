@@ -32,6 +32,8 @@ data class ReleaseCacheEntity(
     val fetchedAt: Long,
     val originalTitle: String? = null,
     val romanizedTitle: String? = null,
+    /** 按 VNDB 顺序保存作品 ID 与双标题。null 为旧缓存或暂未获取。 */
+    val includedVnsJson: String? = null,
 ) {
     companion object {
         const val SEP_LIST = ","

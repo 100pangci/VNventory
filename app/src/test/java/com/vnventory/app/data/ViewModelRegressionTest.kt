@@ -13,6 +13,7 @@ import com.vnventory.app.data.repository.*
 import com.vnventory.app.domain.model.*
 import com.vnventory.app.ui.add.AddFlowViewModel
 import com.vnventory.app.ui.add.AddFlowEvent
+import com.vnventory.app.ui.detail.CopyDetailViewModel
 import com.vnventory.app.ui.orders.OrderDetailViewModel
 import com.vnventory.app.ui.edit.CopyEditViewModel
 import kotlinx.coroutines.*
@@ -165,13 +166,15 @@ class ViewModelRegressionTest {
         val vm = addVm(object : FakeVndb() {
             override suspend fun getVn(vnId: String) = VndbVnDto(vnId, title = "Romanized", alttitle = "日本語の題名")
             override suspend fun getReleases(vnId: String, page: Int, results: Int) = VndbReleaseResponse(listOf(
-                VndbReleaseDto("r1", title = "Limited", alttitle = "初回限定版", official = true),
+                VndbReleaseDto("r1", title = "Limited", alttitle = "初回限定版", official = true,
+                    vns = listOf(VndbVnDto("v1"), VndbVnDto("v2"), VndbVnDto("v3"))),
                 VndbReleaseDto("r2", title = "Fan Edition", official = false),
             ))
         })
         vm.selectVn(VndbVnDto("v1", title = "Romanized", alttitle = "日本語の題名").toDomain())
         val ready = vm.uiState.first { !it.releases.loading && it.releases.releases.isNotEmpty() }
         assertEquals(listOf("r1"), ready.releases.releases.map { it.id })
+        assertEquals(3, ready.releases.releases.single().includedVnCount)
         vm.selectRelease(ready.releases.releases.single().copy(official = false))
         assertNull(vm.uiState.value.form.releaseId)
         vm.selectRelease(ready.releases.releases.single())
@@ -184,6 +187,8 @@ class ViewModelRegressionTest {
         assertEquals(2, event.copyIds.size)
         event.copyIds.forEach { id ->
             val copy = collection.getById(id)!!
+            assertEquals("v1", copy.vnId)
+            assertEquals("r1", copy.releaseId)
             assertEquals("日本語の題名", copy.vnTitle)
             assertEquals("初回限定版", copy.releaseTitle)
             assertEquals("日本語の題名", copy.vnOriginalTitle)
@@ -193,6 +198,67 @@ class ViewModelRegressionTest {
             assertEquals(6800L, copy.priceMinor)
             assertEquals("JPY", copy.currency)
         }
+    }
+
+    @Test fun `旧收藏只按当前版本补全一次且同版另一盒离线可读`() = runTest {
+        val requests = mutableListOf<String>()
+        val api = object : FakeVndb() {
+            override suspend fun getRelease(releaseId: String): VndbReleaseDto {
+                requests += releaseId
+                return VndbReleaseDto(releaseId, title = "Refreshed", vns = listOf(
+                    VndbVnDto("v1", "One", "作品一"), VndbVnDto("v2", "Two", "作品二"),
+                ))
+            }
+        }
+        val repo = VnRepository(api, db.vnCacheDao(), Dispatchers.Unconfined)
+        repo.fetchReleases("v1") // 旧版缓存只有版本资料和已浏览作品的关联
+        val copy = OwnedCopy(0, "v1", "r1", "Snapshot", "Old BOX", null, 3000, "JPY", CopyCondition.USED,
+            null, null, null, null, null, 0, 0)
+        val ids = collection.addCopies(listOf(copy, copy))
+        assertTrue(requests.isEmpty())
+        for (id in ids) {
+            val vm = CopyDetailViewModel(collection, repo, purchases, id)
+            store.put("detail-$id", vm)
+            val state = vm.uiState.first { it.release?.includedVnCount != null || it.releaseContentsFailed }
+            assertEquals(listOf("作品一", "作品二"), state.release!!.includedVns.map { it.originalTitle })
+            assertEquals("Bundle", state.release.legacyTitle)
+            assertEquals(copy.copy(id = id), collection.getById(id))
+        }
+        assertEquals(listOf("r1"), requests)
+        assertTrue(db.vnCacheDao().isLinked("v1", "r1"))
+        assertFalse(db.vnCacheDao().isLinked("v2", "r1"))
+    }
+
+    @Test fun `无缓存时手动版本不联网且旧版查询失败可重试并缓存单款`() = runTest {
+        var requests = 0
+        val repo = VnRepository(object : FakeVndb() {
+            override suspend fun getRelease(releaseId: String): VndbReleaseDto {
+                if (++requests == 1) throw java.io.IOException("offline")
+                return VndbReleaseDto(releaseId, vns = listOf(VndbVnDto("v1", "Only")))
+            }
+        }, db.vnCacheDao(), Dispatchers.Unconfined)
+        repo.fetchReleases("v1")
+        val copy = OwnedCopy(0, "v1", "r1", "A", "Original", null, null, "JPY", CopyCondition.USED,
+            null, null, null, null, null, 0, 0)
+        val ids = collection.addCopies(listOf(copy, copy.copy(releaseId = null)))
+        db.vnCacheDao().clearVnCache()
+        db.vnCacheDao().clearReleaseCache()
+        val manual = CopyDetailViewModel(collection, repo, purchases, ids.last())
+        store.put("manual", manual)
+        assertTrue(manual.uiState.first { !it.loading }.copy!!.isManualRelease)
+        assertEquals(0, requests)
+        val vm = CopyDetailViewModel(collection, repo, purchases, ids.first())
+        store.put("retry", vm)
+        assertEquals("Original", vm.uiState.first { it.releaseContentsFailed }.copy!!.releaseTitle)
+        vm.retryReleaseContents()
+        val loaded = vm.uiState.first { it.release?.includedVnCount == 1 }
+        assertFalse(loaded.releaseContentsFailed)
+        assertEquals("Only", loaded.release!!.includedVns.single().originalTitle)
+        assertFalse(db.vnCacheDao().isLinked("v1", "r1"))
+        val reopened = CopyDetailViewModel(collection, repo, purchases, ids.first())
+        store.put("reopened", reopened)
+        assertEquals(1, reopened.uiState.first { !it.loading }.release!!.includedVnCount)
+        assertEquals(2, requests)
     }
 
     @Test fun `保存收藏后预热所选封面缓存`() = runTest {

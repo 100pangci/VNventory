@@ -132,6 +132,10 @@
     <string name="release_options">可选版本</string>
     <string name="release_options_hint">已隐藏标记为非官方的发行记录。</string>
     <string name="release_more_platforms">+%1$d</string>
+    <string name="release_game_number">%1$d.</string>
+    <string name="release_games_collapse">收起名单</string>
+    <string name="release_games_loading">正在加载收录信息…</string>
+    <string name="release_games_retry">未能加载收录信息，点此重试</string>
     <string name="release_barcode">JAN/EAN: %1$s</string>
     <string name="barcode_label" translatable="false">JAN / EAN</string>
     <string name="purchase_selected_release">所选版本</string>
@@ -403,6 +407,8 @@
     <plurals name="copies_saved"><item quantity="other">已将 %1$d 盒收藏放入书架</item></plurals>
     <plurals name="collection_shown_count"><item quantity="other">已显示 %1$d 盒匹配的收藏</item></plurals>
     <plurals name="copies_add_label"><item quantity="other">将 %1$d 盒放入书架</item></plurals>
+    <plurals name="release_game_count"><item quantity="other">收录 %1$d 款游戏</item></plurals>
+    <plurals name="release_games_expand"><item quantity="other">展开其余 %1$d 款</item></plurals>
     <plurals name="order_copy_count"><item quantity="other">%1$d 盒</item></plurals>
     <plurals name="order_collection_count"><item quantity="other">%1$d 盒 · 各自独立计算成本</item></plurals>
     <plurals name="order_expense_count"><item quantity="other">%1$d 笔 · 均摊 / 按价格 / 手动</item></plurals>

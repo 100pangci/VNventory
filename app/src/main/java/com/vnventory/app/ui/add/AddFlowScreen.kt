@@ -53,6 +53,8 @@ import com.vnventory.app.domain.model.VnInfo
 import com.vnventory.app.ui.components.EmptyState
 import com.vnventory.app.ui.components.ErrorState
 import com.vnventory.app.ui.components.LoadingState
+import com.vnventory.app.ui.components.ReleaseGameCountTag
+import com.vnventory.app.ui.components.ReleaseGameList
 import com.vnventory.app.ui.components.Tag
 import com.vnventory.app.ui.components.VnCover
 import com.vnventory.app.ui.components.AddStepIndicator
@@ -437,9 +439,11 @@ internal fun ReleaseRow(release: ReleaseInfo, coverFallback: String?, modifier: 
             )
             Spacer(Modifier.height(4.dp))
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ReleaseGameCountTag(release.includedVnCount)
                 release.platforms.take(4).forEach { Tag(text = it) }
                 if (release.platforms.size > 4) Tag(text = stringResource(R.string.release_more_platforms, release.platforms.size - 4))
             }
+            ReleaseGameList(release, compact = true)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = buildString {
